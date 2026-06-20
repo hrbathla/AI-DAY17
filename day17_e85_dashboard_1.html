@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fuel Economics Dashboard · Renault Kwid</title>
+<style>
+  :root{
+    --bg:#0a0f1e;
+    --panel:rgba(255,255,255,0.04);
+    --panel-border:rgba(255,255,255,0.09);
+    --text:#e8ecf6;
+    --text-dim:#8b93ad;
+    --amber:#f5a623;
+    --amber-glow:rgba(245,166,35,0.45);
+    --blue:#4f8dfd;
+    --blue-glow:rgba(79,141,253,0.45);
+    --grey:#9aa3b5;
+    --green:#33d489;
+    --purple:#a878f0;
+    --red:#ff5d6c;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(79,141,253,0.10), transparent 45%),
+      radial-gradient(circle at 85% 10%, rgba(245,166,35,0.08), transparent 40%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height:100vh;
+    padding:18px;
+  }
+  .wrap{max-width:1320px; margin:0 auto;}
+
+  .glass{
+    background:var(--panel);
+    border:1px solid var(--panel-border);
+    border-radius:16px;
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+  }
+
+  /* HEADER */
+  header.glass{
+    padding:20px 26px;
+    margin-bottom:18px;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+    border-image: linear-gradient(90deg, var(--blue), var(--amber)) 1;
+  }
+  header h1{
+    font-size:1.3rem;
+    font-weight:700;
+    letter-spacing:0.3px;
+  }
+  header h1 span.tag{
+    display:inline-block;
+    background:linear-gradient(90deg, var(--blue), #2e63c9);
+    color:#fff;
+    font-size:0.62rem;
+    font-weight:700;
+    padding:3px 9px;
+    border-radius:20px;
+    margin-left:10px;
+    vertical-align:middle;
+    box-shadow:0 0 14px var(--blue-glow);
+    letter-spacing:0.5px;
+  }
+  header .sub{color:var(--text-dim); font-size:0.82rem; margin-top:4px;}
+  header .badge-row{display:flex; gap:8px; flex-wrap:wrap;}
+  header .pill{
+    font-size:0.72rem; color:var(--text-dim);
+    background:rgba(255,255,255,0.05);
+    border:1px solid var(--panel-border);
+    padding:5px 11px; border-radius:20px;
+  }
+
+  /* KPI CARDS */
+  .kpi-grid{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:14px;
+    margin-bottom:18px;
+  }
+  .kpi{
+    padding:16px 14px;
+    text-align:left;
+    position:relative;
+    overflow:hidden;
+    transition:transform .25s ease;
+  }
+  .kpi:hover{transform:translateY(-3px);}
+  .kpi .label{font-size:0.68rem; color:var(--text-dim); text-transform:uppercase; letter-spacing:0.6px; margin-bottom:8px;}
+  .kpi .value{font-size:1.5rem; font-weight:800; line-height:1.1;}
+  .kpi .value small{font-size:0.85rem; font-weight:600; color:var(--text-dim);}
+  .kpi .delta{font-size:0.72rem; margin-top:6px; font-weight:600;}
+  .kpi.blue{box-shadow: inset 0 0 0 1px rgba(79,141,253,0.25);}
+  .kpi.blue .value{color:var(--blue);}
+  .kpi.amber{box-shadow: inset 0 0 0 1px rgba(245,166,35,0.35);}
+  .kpi.amber .value{color:var(--amber);}
+  .kpi .delta.bad{color:var(--red);}
+  .kpi .delta.good{color:var(--green);}
+
+  /* CHART ROW */
+  .row2{
+    display:grid;
+    grid-template-columns:1.3fr 1fr;
+    gap:18px;
+    margin-bottom:18px;
+  }
+  .panel{padding:20px 22px;}
+  .panel h2{font-size:0.95rem; font-weight:700; margin-bottom:2px;}
+  .panel .desc{font-size:0.74rem; color:var(--text-dim); margin-bottom:14px;}
+
+  .chart-tooltip{
+    position:absolute;
+    background:#10182c;
+    border:1px solid rgba(255,255,255,0.15);
+    border-radius:8px;
+    padding:7px 11px;
+    font-size:0.74rem;
+    color:var(--text);
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .12s ease;
+    z-index:50;
+    white-space:nowrap;
+    box-shadow:0 8px 24px rgba(0,0,0,0.5);
+  }
+  .chart-tooltip strong{color:var(--amber);}
+  .chart-holder{position:relative;}
+
+  svg .bar-rect, svg .donut-seg, svg .dot{cursor:pointer; transition:opacity .15s ease, filter .15s ease;}
+  svg .bar-rect:hover, svg .donut-seg:hover{opacity:0.85; filter:brightness(1.15);}
+  svg .dot:hover{filter:brightness(1.3);}
+
+  .legend{display:flex; flex-wrap:wrap; gap:10px 16px; margin-top:12px; font-size:0.72rem; color:var(--text-dim);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:10px; height:10px; border-radius:3px; display:inline-block;}
+
+  /* LINE CHART ROW */
+  .panel-full{padding:20px 22px; margin-bottom:18px;}
+
+  /* GAUGE + FUEL CARDS */
+  .row3{
+    display:grid;
+    grid-template-columns:0.85fr 2.15fr;
+    gap:18px;
+    margin-bottom:18px;
+  }
+  .gauge-panel{padding:22px; text-align:center; display:flex; flex-direction:column; align-items:center;}
+  .gauge-panel h2{font-size:0.95rem; margin-bottom:14px; align-self:flex-start;}
+  .gauge-score{font-size:2.1rem; font-weight:800; color:var(--amber); margin-top:-46px;}
+  .gauge-score small{font-size:0.95rem; color:var(--text-dim); font-weight:600;}
+  .verdict{font-size:0.78rem; color:var(--text-dim); margin-top:10px; line-height:1.5;}
+
+  .fuel-cards{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:12px;
+  }
+  .fcard{
+    padding:14px 13px;
+    position:relative;
+    transition:transform .25s ease;
+  }
+  .fcard:hover{transform:translateY(-3px);}
+  .fcard.highlight{
+    border:1px solid var(--blue);
+    box-shadow:0 0 0 1px var(--blue), 0 0 28px var(--blue-glow);
+  }
+  .fcard.e85glow{
+    border:1px solid var(--amber);
+    box-shadow:0 0 0 1px var(--amber), 0 0 22px var(--amber-glow);
+  }
+  .fcard h3{font-size:0.84rem; font-weight:700; margin-bottom:8px; display:flex; align-items:center; gap:6px;}
+  .fcard .dot-c{width:9px; height:9px; border-radius:50%; flex-shrink:0;}
+  .fcard ul{list-style:none; font-size:0.68rem; color:var(--text-dim); line-height:1.6; margin-bottom:6px;}
+  .fcard .best{font-size:0.68rem; color:var(--text-dim); margin-top:6px; padding-top:6px; border-top:1px solid var(--panel-border);}
+  .fcard .stat{font-size:0.62rem; color:var(--text-dim); margin-top:8px; display:flex; justify-content:space-between;}
+
+  footer{text-align:center; color:var(--text-dim); font-size:0.68rem; padding:18px 0 6px;}
+
+  /* RESPONSIVE */
+  @media (max-width: 1080px){
+    .kpi-grid{grid-template-columns:repeat(3,1fr);}
+    .row2{grid-template-columns:1fr;}
+    .row3{grid-template-columns:1fr;}
+    .fuel-cards{grid-template-columns:repeat(3,1fr);}
+  }
+  @media (max-width: 620px){
+    .kpi-grid{grid-template-columns:repeat(2,1fr);}
+    .fuel-cards{grid-template-columns:repeat(2,1fr);}
+    header h1{font-size:1.05rem;}
+    .kpi .value{font-size:1.2rem;}
+  }
+  @media (max-width: 400px){
+    .kpi-grid{grid-template-columns:1fr 1fr;}
+    .fuel-cards{grid-template-columns:1fr 1fr;}
+    body{padding:12px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HEADER -->
+  <header class="glass">
+    <div>
+      <h1>Renault Kwid <span class="tag">PETROL</span></h1>
+      <div class="sub">City driving · 9-year-old vehicle · E85 Flex-Fuel feasibility study</div>
+    </div>
+    <div class="badge-row">
+      <span class="pill">⛽ Petrol</span>
+      <span class="pill">🕒 Age: 9y</span>
+      <span class="pill">🛣️ 1,000 km/mo</span>
+      <span class="pill">🏙️ City Usage</span>
+    </div>
+  </header>
+
+  <!-- KPI CARDS -->
+  <div class="kpi-grid">
+    <div class="glass kpi blue">
+      <div class="label">Your Cost / km</div>
+      <div class="value">₹6.21<small>/km</small></div>
+      <div class="delta">Petrol (E20) baseline</div>
+    </div>
+    <div class="glass kpi amber">
+      <div class="label">E85 Cost / km</div>
+      <div class="value">₹6.37<small>/km</small></div>
+      <div class="delta">E85 Flex-Fuel</div>
+    </div>
+    <div class="glass kpi">
+      <div class="label">E85 Premium vs Petrol</div>
+      <div class="value" style="color:var(--red)">+2.57%</div>
+      <div class="delta bad">▲ Running cost is higher</div>
+    </div>
+    <div class="glass kpi">
+      <div class="label">E85 Break-even Price</div>
+      <div class="value">₹79.11<small>/L</small></div>
+      <div class="delta good">Actual pump: ₹82/L</div>
+    </div>
+    <div class="glass kpi blue">
+      <div class="label">Your Monthly Fuel Cost</div>
+      <div class="value">₹6,210<small>/mo</small></div>
+      <div class="delta">@ 1,000 km/month</div>
+    </div>
+  </div>
+
+  <!-- BAR + DOUGHNUT -->
+  <div class="row2">
+    <div class="glass panel chart-holder" id="barPanel">
+      <h2>Cost per km — All Fuels</h2>
+      <div class="desc">Average fuel cost per kilometre, derived from dataset totals</div>
+      <div id="barChartWrap"></div>
+      <div class="legend">
+        <span><i style="background:var(--amber)"></i>E85</span>
+        <span><i style="background:var(--blue)"></i>Petrol</span>
+        <span><i style="background:var(--grey)"></i>Diesel</span>
+        <span><i style="background:var(--green)"></i>CNG</span>
+        <span><i style="background:var(--purple)"></i>EV</span>
+      </div>
+      <div class="chart-tooltip" id="barTooltip"></div>
+    </div>
+
+    <div class="glass panel chart-holder" id="donutPanel">
+      <h2>CO₂ Emitted / km</h2>
+      <div class="desc">Average emissions per kilometre by fuel type</div>
+      <div id="donutChartWrap"></div>
+      <div class="chart-tooltip" id="donutTooltip"></div>
+    </div>
+  </div>
+
+  <!-- AGE BUCKETS -->
+  <div class="glass panel-full">
+    <h2>Cost &amp; Maintenance by Vehicle Age Bracket</h2>
+    <div class="desc">Your vehicle falls in the <strong style="color:var(--amber)">Aged (6–9y)</strong> bracket — marked below</div>
+    <div id="ageBucketWrap"></div>
+  </div>
+
+  <!-- LINE CHART -->
+  <div class="glass panel-full chart-holder" id="linePanel">
+    <h2>Cost / km vs Vehicle Age (0–12 years)</h2>
+    <div class="desc">Trend per fuel type · dashed vertical marker = your car's age (9y)</div>
+    <div id="lineChartWrap"></div>
+    <div class="legend">
+      <span><i style="background:var(--amber)"></i>E85</span>
+      <span><i style="background:var(--blue)"></i>Petrol</span>
+      <span><i style="background:var(--grey)"></i>Diesel</span>
+      <span><i style="background:var(--green)"></i>CNG</span>
+      <span><i style="background:var(--purple)"></i>EV</span>
+    </div>
+    <div class="chart-tooltip" id="lineTooltip"></div>
+  </div>
+
+  <!-- GAUGE + FUEL CARDS -->
+  <div class="row3">
+    <div class="glass gauge-panel">
+      <h2>E85 Score</h2>
+      <div id="gaugeWrap"></div>
+      <div class="gauge-score" id="gaugeScoreText">0<small>/10</small></div>
+      <div class="verdict">E85 wins big on emissions (3.0/3 CO₂ pts) but loses on raw running cost — a green choice, not yet a cheap one.</div>
+    </div>
+
+    <div class="glass" style="padding:20px 22px;">
+      <h2 style="font-size:0.95rem; margin-bottom:14px;">Fuel Type Comparison</h2>
+      <div class="fuel-cards" id="fuelCardsWrap"></div>
+    </div>
+  </div>
+
+  <footer>Computed from day17_e85_dataset_optimised.csv · All figures derived from uploaded dataset</footer>
+</div>
+
+<script>
+/* ============ DATA (computed from CSV) ============ */
+const fuelData = {
+  "E85":    { label:"E85 (Flex-Fuel)", color:"var(--amber)", colorHex:"#f5a623", cpkm:6.369, co2pkm:0.0694, maintpkm:0.425, refuel:5,  price:82,  mileage:12.87, score:5.68 },
+  "Petrol": { label:"Petrol (E20)",    color:"var(--blue)",  colorHex:"#4f8dfd", cpkm:6.210, co2pkm:0.1720, maintpkm:0.406, refuel:5,  price:100, mileage:16.27, score:2.99 },
+  "Diesel": { label:"Diesel",          color:"var(--grey)",  colorHex:"#9aa3b5", cpkm:4.619, co2pkm:0.1773, maintpkm:0.885, refuel:5,  price:91,  mileage:19.58, score:3.52 },
+  "CNG":    { label:"CNG",             color:"var(--green)", colorHex:"#33d489", cpkm:3.339, co2pkm:0.1250, maintpkm:0.626, refuel:8,  price:80,  mileage:24.11, score:6.31 },
+  "EV":     { label:"Electric (EV)",   color:"var(--purple)",colorHex:"#a878f0", cpkm:1.753, co2pkm:0.0910, maintpkm:0.210, refuel:45, price:12,  mileage:6.85,  score:7.40 }
+};
+const order = ["E85","Petrol","Diesel","CNG","EV"];
+
+const ageBuckets = [
+  {name:"New (0–2y)",    cpkm:4.254, maintpkm:0.320, n:17, isYours:false},
+  {name:"Mid-life (3–5y)",cpkm:4.018, maintpkm:0.517, n:19, isYours:false},
+  {name:"Aged (6–9y)",   cpkm:5.344, maintpkm:0.544, n:14, isYours:true},
+  {name:"Old (10+y)",    cpkm:5.290, maintpkm:1.364, n:2,  isYours:false}
+];
+
+const lineSeries = {
+  CNG:    [[2,3.079],[3,3.240],[4,3.238],[5,3.239],[6,3.492],[7,3.495],[8,3.494]],
+  Diesel: [[3,4.353],[4,4.354],[6,4.690],[9,4.690],[11,5.289],[12,5.291]],
+  EV:     [[1,1.714],[2,1.714],[3,1.818],[4,1.818]],
+  Petrol: [[3,5.850],[4,5.850],[5,5.849],[6,6.327],[7,6.328],[8,6.331]],
+  E85:    [[1,6.309],[2,6.309],[3,6.668]]
+};
+
+const YOUR_AGE = 9;
+
+/* ============ BAR CHART (Cost/km) ============ */
+function buildBarChart(){
+  const W=560,H=300,padL=46,padR=20,padT=20,padB=44;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const maxVal = Math.max(...order.map(k=>fuelData[k].cpkm)) * 1.15;
+  const bw = innerW/order.length*0.55;
+  const gap = innerW/order.length;
+
+  let bars='', labels='', gridlines='';
+  const steps=4;
+  for(let i=0;i<=steps;i++){
+    const v = maxVal/steps*i;
+    const y = padT+innerH-(v/maxVal*innerH);
+    gridlines += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>`;
+    gridlines += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b93ad" text-anchor="end">₹${v.toFixed(1)}</text>`;
+  }
+
+  order.forEach((k,i)=>{
+    const d = fuelData[k];
+    const barH = (d.cpkm/maxVal)*innerH;
+    const x = padL + gap*i + (gap-bw)/2;
+    const y = padT+innerH-barH;
+    bars += `<rect class="bar-rect" data-fuel="${k}" data-val="${d.cpkm.toFixed(2)}" x="${x}" y="${y}" width="${bw}" height="${barH}" rx="6" fill="${d.colorHex}" opacity="0.88"/>`;
+    bars += `<text x="${x+bw/2}" y="${y-8}" font-size="11" fill="#e8ecf6" text-anchor="middle" font-weight="700">₹${d.cpkm.toFixed(2)}</text>`;
+    labels += `<text x="${x+bw/2}" y="${H-padB+18}" font-size="10.5" fill="#8b93ad" text-anchor="middle">${k}</text>`;
+  });
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">
+    ${gridlines}
+    <line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+    ${bars}
+    ${labels}
+  </svg>`;
+}
+
+/* ============ DOUGHNUT CHART (CO2/km) ============ */
+function buildDonutChart(){
+  const W=420,H=300, cx=W/2, cy=H/2-6, rOuter=92, rInner=56;
+  const total = order.reduce((s,k)=>s+fuelData[k].co2pkm,0);
+  let angle=-90, segs='', legend='';
+  order.forEach(k=>{
+    const d=fuelData[k];
+    const frac = d.co2pkm/total;
+    const sweep = frac*360;
+    const a0 = angle*Math.PI/180, a1=(angle+sweep)*Math.PI/180;
+    const x0o=cx+rOuter*Math.cos(a0), y0o=cy+rOuter*Math.sin(a0);
+    const x1o=cx+rOuter*Math.cos(a1), y1o=cy+rOuter*Math.sin(a1);
+    const x0i=cx+rInner*Math.cos(a1), y0i=cy+rInner*Math.sin(a1);
+    const x1i=cx+rInner*Math.cos(a0), y1i=cy+rInner*Math.sin(a0);
+    const large = sweep>180?1:0;
+    const path = `M${x0o},${y0o} A${rOuter},${rOuter} 0 ${large} 1 ${x1o},${y1o} L${x0i},${y0i} A${rInner},${rInner} 0 ${large} 0 ${x1i},${y1i} Z`;
+    segs += `<path class="donut-seg" data-fuel="${k}" data-val="${d.co2pkm.toFixed(4)}" data-pct="${(frac*100).toFixed(1)}" d="${path}" fill="${d.colorHex}" opacity="0.9" stroke="#0a0f1e" stroke-width="2"/>`;
+    angle += sweep;
+  });
+  legend = order.map(k=>{
+    const d=fuelData[k];
+    return `<div style="display:flex;align-items:center;gap:6px;font-size:0.68rem;color:var(--text-dim);margin-bottom:5px;">
+      <span style="width:9px;height:9px;border-radius:50%;background:${d.colorHex};display:inline-block;"></span>
+      ${k}: ${d.co2pkm.toFixed(3)} kg/km
+    </div>`;
+  }).join('');
+
+  return {
+    svg:`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">
+      ${segs}
+      <text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="12" fill="#8b93ad">Total avg</text>
+      <text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="17" fill="#e8ecf6" font-weight="800">${(total/order.length).toFixed(3)}</text>
+      <text x="${cx}" y="${cy+32}" text-anchor="middle" font-size="10" fill="#8b93ad">kg CO₂/km</text>
+    </svg>`,
+    legend
+  };
+}
+
+/* ============ AGE BUCKET CHART ============ */
+function buildAgeBuckets(){
+  const W=1180,H=210,padL=50,padR=20,padT=20,padB=36;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const maxVal = Math.max(...ageBuckets.map(b=>Math.max(b.cpkm,b.maintpkm*3)))*1.15;
+  const groupGap = innerW/ageBuckets.length;
+  const bw=34, bgap=8;
+
+  let bars='', labels='', gridlines='';
+  for(let i=0;i<=3;i++){
+    const v=maxVal/3*i;
+    const y=padT+innerH-(v/maxVal*innerH);
+    gridlines += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="rgba(255,255,255,0.06)"/>`;
+    gridlines += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b93ad" text-anchor="end">₹${v.toFixed(1)}</text>`;
+  }
+
+  ageBuckets.forEach((b,i)=>{
+    const gx = padL + groupGap*i + groupGap/2;
+    const cpkmH = (b.cpkm/maxVal)*innerH;
+    const maintH = ((b.maintpkm*3)/maxVal)*innerH;
+    const x1 = gx - bw - bgap/2;
+    const x2 = gx + bgap/2;
+    bars += `<rect x="${x1}" y="${padT+innerH-cpkmH}" width="${bw}" height="${cpkmH}" rx="5" fill="#4f8dfd" opacity="0.9"/>`;
+    bars += `<text x="${x1+bw/2}" y="${padT+innerH-cpkmH-8}" font-size="10.5" fill="#e8ecf6" text-anchor="middle" font-weight="700">₹${b.cpkm.toFixed(2)}</text>`;
+    bars += `<rect x="${x2}" y="${padT+innerH-maintH}" width="${bw}" height="${maintH}" rx="5" fill="#f5a623" opacity="0.9"/>`;
+    bars += `<text x="${x2+bw/2}" y="${padT+innerH-maintH-8}" font-size="10.5" fill="#e8ecf6" text-anchor="middle" font-weight="700">₹${b.maintpkm.toFixed(2)}</text>`;
+    const labelColor = b.isYours ? '#f5a623' : '#8b93ad';
+    const tag = b.isYours ? ' [CAR AGE]' : '';
+    labels += `<text x="${gx}" y="${H-padB+18}" font-size="11" fill="${labelColor}" text-anchor="middle" font-weight="${b.isYours?'800':'500'}">${b.name}${tag}</text>`;
+    if(b.isYours){
+      labels += `<rect x="${gx-groupGap/2+4}" y="${padT-4}" width="${groupGap-8}" height="${innerH+8}" fill="none" stroke="#f5a623" stroke-width="1.5" stroke-dasharray="4,3" rx="8" opacity="0.6"/>`;
+    }
+  });
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">
+    ${gridlines}
+    <line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="rgba(255,255,255,0.18)"/>
+    ${bars}
+    ${labels}
+  </svg>
+  <div class="legend" style="margin-top:8px;">
+    <span><i style="background:#4f8dfd"></i>Cost/km</span>
+    <span><i style="background:#f5a623"></i>Maintenance/km (×3 scale for visibility)</span>
+  </div>`;
+}
+
+/* ============ LINE CHART (Cost/km vs Age) ============ */
+function buildLineChart(){
+  const W=1180,H=320,padL=50,padR=24,padT=20,padB=36;
+  const innerW=W-padL-padR, innerH=H-padT-padB;
+  const maxAge=12, maxVal=7.5;
+
+  const xOf = a => padL + (a/maxAge)*innerW;
+  const yOf = v => padT + innerH - (v/maxVal)*innerH;
+
+  let gridlines='', paths='', dots='', xlabels='';
+  for(let i=0;i<=5;i++){
+    const v=maxVal/5*i;
+    const y=yOf(v);
+    gridlines += `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="rgba(255,255,255,0.06)"/>`;
+    gridlines += `<text x="${padL-8}" y="${y+4}" font-size="10" fill="#8b93ad" text-anchor="end">₹${v.toFixed(1)}</text>`;
+  }
+  for(let a=0;a<=maxAge;a+=2){
+    xlabels += `<text x="${xOf(a)}" y="${padT+innerH+20}" font-size="10" fill="#8b93ad" text-anchor="middle">${a}y</text>`;
+  }
+
+  Object.keys(lineSeries).forEach(k=>{
+    const d=fuelData[k];
+    const pts = lineSeries[k];
+    const pathD = pts.map((p,i)=>`${i===0?'M':'L'}${xOf(p[0])},${yOf(p[1])}`).join(' ');
+    paths += `<path d="${pathD}" fill="none" stroke="${d.colorHex}" stroke-width="2.5" opacity="0.92"/>`;
+    pts.forEach(p=>{
+      dots += `<circle class="dot" data-fuel="${k}" data-age="${p[0]}" data-val="${p[1].toFixed(2)}" cx="${xOf(p[0])}" cy="${yOf(p[1])}" r="4.5" fill="${d.colorHex}" stroke="#0a0f1e" stroke-width="1.5"/>`;
+    });
+  });
+
+  const markerX = xOf(YOUR_AGE);
+  const marker = `<line x1="${markerX}" y1="${padT}" x2="${markerX}" y2="${padT+innerH}" stroke="#f5a623" stroke-width="1.5" stroke-dasharray="5,4" opacity="0.85"/>
+    <text x="${markerX}" y="${padT-6}" font-size="10.5" fill="#f5a623" text-anchor="middle" font-weight="700">YOUR CAR (9y)</text>`;
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" xmlns="http://www.w3.org/2000/svg">
+    ${gridlines}
+    <line x1="${padL}" y1="${padT+innerH}" x2="${W-padR}" y2="${padT+innerH}" stroke="rgba(255,255,255,0.18)"/>
+    ${paths}
+    ${marker}
+    ${dots}
+    ${xlabels}
+  </svg>`;
+}
+
+/* ============ GAUGE ============ */
+function buildGauge(score){
+  const W=220,H=140, cx=110, cy=120, r=92;
+  const pct = score/10;
+  const startA=180, endA=0;
+  const sweepDeg = 180*pct;
+  const a0 = (180)*Math.PI/180;
+  const a1 = (180-sweepDeg)*Math.PI/180;
+  const x0=cx+r*Math.cos(a0), y0=cy+r*Math.sin(a0);
+  const x1=cx+r*Math.cos(a1), y1=cy+r*Math.sin(a1);
+  const large = sweepDeg>180?1:0;
+  const fgPath = `M${x0},${y0} A${r},${r} 0 ${large} 1 ${x1},${y1}`;
+  const bgPath = `M${cx-r},${cy} A${r},${r} 0 1 1 ${cx+r},${cy}`;
+  const len = Math.PI*r;
+
+  return `<svg viewBox="0 0 ${W} ${H}" width="220" height="140" xmlns="http://www.w3.org/2000/svg">
+    <path d="${bgPath}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="14" stroke-linecap="round"/>
+    <path id="gaugeFg" d="${bgPath}" fill="none" stroke="#f5a623" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${len}" stroke-dashoffset="${len}">
+      <animate attributeName="stroke-dashoffset" from="${len}" to="${len*(1-pct)}" dur="1.4s" fill="freeze" calcMode="spline" keySplines="0.22 1 0.36 1"/>
+    </path>
+    <text x="${cx-r}" y="${cy+22}" font-size="10" fill="#8b93ad">0</text>
+    <text x="${cx+r-10}" y="${cy+22}" font-size="10" fill="#8b93ad">10</text>
+  </svg>`;
+}
+
+/* ============ FUEL CARDS ============ */
+const fuelCardContent = {
+  E85: {
+    pros:["Lowest CO₂/km of all fuels (0.069 kg)","18% cheaper at the pump than Petrol"],
+    cons:["Running cost is highest (₹6.37/km)","Limited pump availability in India"],
+    best:"Eco-conscious owners with E85 pump access nearby"
+  },
+  Petrol: {
+    pros:["Universally available everywhere","No engine modification needed"],
+    cons:["Highest cost/km among liquid fuels here","Higher CO₂/km than E85"],
+    best:"Low-mileage city driving, convenience-first owners"
+  },
+  Diesel: {
+    pros:["Best mileage among combustion fuels (19.6 km/L)","Fast 5-min refuel"],
+    cons:["Highest maintenance/km (₹0.89)","Highest absolute CO₂/km (0.177 kg)"],
+    best:"High-mileage highway / long-distance drivers"
+  },
+  CNG: {
+    pros:["Cheap running cost (₹3.34/km)","Strong overall score (6.31/10)"],
+    cons:["Slowest liquid-class refuel (8 min)","Moderate maintenance overhead"],
+    best:"Budget-focused daily city commuters"
+  },
+  EV: {
+    pros:["Lowest cost/km by far (₹1.75)","Lowest maintenance/km (₹0.21)"],
+    cons:["Longest refuel/recharge time (45 min)","Needs charging infrastructure"],
+    best:"Home-charging owners on short daily loops"
+  }
+};
+
+function buildFuelCards(){
+  return order.map(k=>{
+    const d=fuelData[k];
+    const c=fuelCardContent[k];
+    const isYourFuel = k==="Petrol";
+    const isE85 = k==="E85";
+    let cls = "glass fcard";
+    if(isYourFuel) cls += " highlight";
+    if(isE85) cls += " e85glow";
+    return `<div class="${cls}">
+      <h3><span class="dot-c" style="background:${d.colorHex}"></span>${k}${isYourFuel?' 🚙':''}</h3>
+      <ul>
+        <li>✅ ${c.pros[0]}</li>
+        <li>✅ ${c.pros[1]}</li>
+        <li>❌ ${c.cons[0]}</li>
+        <li>❌ ${c.cons[1]}</li>
+      </ul>
+      <div class="best">🚗 ${c.best}</div>
+      <div class="stat"><span>Cost/km</span><span>₹${d.cpkm.toFixed(2)}</span></div>
+      <div class="stat"><span>Score</span><span>${d.score.toFixed(1)}/10</span></div>
+    </div>`;
+  }).join('');
+}
+
+/* ============ RENDER ALL ============ */
+document.getElementById('barChartWrap').innerHTML = buildBarChart();
+const donut = buildDonutChart();
+document.getElementById('donutChartWrap').innerHTML = `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+  <div style="flex:1;min-width:180px;">${donut.svg}</div>
+  <div style="min-width:140px;">${donut.legend}</div>
+</div>`;
+document.getElementById('ageBucketWrap').innerHTML = buildAgeBuckets();
+document.getElementById('lineChartWrap').innerHTML = buildLineChart();
+document.getElementById('gaugeWrap').innerHTML = buildGauge(fuelData.E85.score);
+document.getElementById('fuelCardsWrap').innerHTML = buildFuelCards();
+
+/* Animate gauge score counter */
+(function(){
+  const target = fuelData.E85.score;
+  const el = document.getElementById('gaugeScoreText');
+  let cur = 0;
+  const dur = 1400, start = performance.now();
+  function tick(now){
+    const p = Math.min(1,(now-start)/dur);
+    cur = target * (1 - Math.pow(1-p,3));
+    el.innerHTML = cur.toFixed(1) + '<small>/10</small>';
+    if(p<1) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();
+
+/* ============ TOOLTIPS ============ */
+function attachTooltip(panelId, tooltipId, selector, formatter){
+  const panel = document.getElementById(panelId);
+  const tip = document.getElementById(tooltipId);
+  panel.addEventListener('mousemove', e=>{
+    const target = e.target.closest(selector);
+    if(target){
+      tip.innerHTML = formatter(target);
+      tip.style.opacity='1';
+      const rect = panel.getBoundingClientRect();
+      tip.style.left = (e.clientX-rect.left+14)+'px';
+      tip.style.top = (e.clientY-rect.top-10)+'px';
+    } else {
+      tip.style.opacity='0';
+    }
+  });
+  panel.addEventListener('mouseleave', ()=>{ tip.style.opacity='0'; });
+}
+
+attachTooltip('barPanel','barTooltip','.bar-rect', t=>{
+  const k=t.dataset.fuel;
+  return `<strong>${fuelData[k].label}</strong><br>Cost: ₹${t.dataset.val}/km`;
+});
+attachTooltip('donutPanel','donutTooltip','.donut-seg', t=>{
+  const k=t.dataset.fuel;
+  return `<strong>${fuelData[k].label}</strong><br>${t.dataset.val} kg/km (${t.dataset.pct}%)`;
+});
+attachTooltip('linePanel','lineTooltip','.dot', t=>{
+  const k=t.dataset.fuel;
+  return `<strong>${fuelData[k].label}</strong><br>Age ${t.dataset.age}y → ₹${t.dataset.val}/km`;
+});
+</script>
+</body>
+</html>
